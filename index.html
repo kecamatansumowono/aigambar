@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puter.js AI - Studio Gambar Teks-ke-Gambar</title>
+    <!-- Puter.js SDK v2 -->
+    <script src="https://js.puter.com/v2/"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            950: '#09090b',
+                            900: '#121216',
+                            850: '#18181f',
+                            800: '#20202a',
+                            700: '#2e2e3d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-950 text-zinc-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Notifikasi Toast (Pengganti alert()) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header / Navbar -->
+    <header class="border-b border-zinc-800/80 bg-dark-900/80 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
+                        Puter.js Image Studio
+                    </h1>
+                    <p class="text-[11px] text-zinc-400 leading-none">Free AI Text-to-Image Generator</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span id="puter-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-400 border border-zinc-700/50">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    Memeriksa Puter.js...
+                </span>
+                <button onclick="toggleModal('help-modal')" class="p-2.5 rounded-xl bg-dark-800 hover:bg-dark-700 text-zinc-300 border border-zinc-700/50 transition text-sm flex items-center gap-2" title="Tentang Puter.js AI">
+                    <i class="fa-regular fa-circle-question"></i>
+                    <span class="hidden md:inline">Info</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+            
+            <!-- Kolom Kiri: Kontrol & Input (5 Kolom di Desktop) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                
+                <!-- Kartu Info Tanpa API Key -->
+                <section class="bg-gradient-to-br from-indigo-950/40 via-dark-900 to-dark-900 border border-indigo-500/20 rounded-2xl p-4 shadow-xl flex items-start gap-3.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0 mt-0.5 text-indigo-400">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-100">Tanpa API Key (Didukung Puter.js)</h2>
+                        <p class="text-xs text-zinc-400 mt-1 leading-relaxed">
+                            Langsung tulis deskripsi gambar dan klik buat. Jika diminta masuk ke akun Puter saat pertama kali mencoba, silakan lanjutkan melalui jendela pop-up yang muncul.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- Kartu Form Prompt & Pengaturan Gambar -->
+                <section class="bg-dark-900 border border-zinc-800/80 rounded-2xl p-5 shadow-xl flex flex-col gap-5">
+                    
+                    <!-- Input Prompt -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="prompt-input" class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                                <i class="fa-solid fa-pen-nib text-purple-400"></i>
+                                Deskripsi Gambar (Prompt)
+                            </label>
+                            <button type="button" id="random-prompt-btn" class="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-dice text-indigo-400"></i> Ide Acak
+                            </button>
+                        </div>
+                        <textarea 
+                            id="prompt-input" 
+                            rows="4" 
+                            placeholder="Contoh: Pemandangan kota futuristik di Jakarta saat matahari terbenam dengan mobil terbang dan lampu neon, detail sangat tinggi, pencahayaan sinematik..."
+                            class="w-full bg-dark-950 border border-zinc-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl p-3.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none transition resize-none leading-relaxed"
+                        ></textarea>
+                    </div>
+
+                    <!-- Pilihan Gaya Seni (Preset) -->
+                    <div>
+                        <label class="text-sm font-semibold text-zinc-200 mb-2.5 flex items-center gap-2">
+                            <i class="fa-solid fa-palette text-pink-400"></i>
+                            Preset Gaya Seni
+                        </label>
+                        <div id="style-presets" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <!-- Diisi via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Pilihan Model Puter.js -->
+                    <div>
+                        <label for="model-select" class="text-sm font-semibold text-zinc-200 mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-microchip text-amber-400"></i>
+                            Model AI (Puter.js)
+                        </label>
+                        <select id="model-select" class="w-full bg-dark-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-zinc-200 outline-none transition">
+                            <option value="default">Auto / Default Puter AI</option>
+                            <option value="gpt-image-1">GPT Image 1 (OpenAI)</option>
+                            <option value="dall-e-3">DALL·E 3 (Detail Tinggi)</option>
+                            <option value="google/gemini-2.5-flash-image">Nano Banana / Gemini 2.5 Flash Image</option>
+                            <option value="black-forest-labs/flux-2-pro">FLUX.2 Pro</option>
+                        </select>
+                    </div>
+
+                    <!-- Opsi Mode Uji (Test Mode) -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-dark-950 border border-zinc-800/80">
+                        <div>
+                            <span class="text-xs font-medium text-zinc-200 block">Mode Uji (Test Mode)</span>
+                            <span class="text-[11px] text-zinc-500">Gunakan gambar dummy cepat tanpa kuota kredit</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="test-mode-toggle" class="sr-only peer">
+                            <div class="w-10 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600 peer-checked:after:bg-white"></div>
+                        </label>
+                    </div>
+
+                    <!-- Tombol Generate -->
+                    <button 
+                        type="button" 
+                        id="generate-btn"
+                        class="w-full py-3.5 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500 active:scale-[0.99] transition-all shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed mt-1"
+                    >
+                        <i class="fa-solid fa-sparkles"></i>
+                        <span>Buat Gambar Sekarang</span>
+                    </button>
+
+                </section>
+            </div>
+
+            <!-- Kolom Kanan: Preview Hasil & Riwayat (7 Kolom di Desktop) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Area Tampilan Gambar Utama -->
+                <section class="bg-dark-900 border border-zinc-800/80 rounded-2xl p-5 shadow-xl flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <i class="fa-regular fa-image text-indigo-400"></i>
+                            Hasil Gambar
+                        </h2>
+                        <div id="result-actions" class="hidden flex items-center gap-2">
+                            <button type="button" id="copy-prompt-btn" class="px-3 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 text-xs font-medium text-zinc-300 border border-zinc-700/50 transition flex items-center gap-1.5">
+                                <i class="fa-regular fa-copy"></i> Salin Prompt
+                            </button>
+                            <button type="button" id="download-btn" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-download"></i> Unduh Gambar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Canvas / Container Gambar -->
+                    <div id="image-stage" class="relative w-full min-h-[340px] sm:min-h-[440px] bg-dark-950 border border-zinc-800/90 rounded-xl flex items-center justify-center overflow-hidden p-4">
+                        
+                        <!-- State Kosong (Default) -->
+                        <div id="empty-state" class="text-center max-w-sm px-4">
+                            <div class="w-16 h-16 rounded-2xl bg-dark-850 border border-zinc-800 mx-auto mb-4 flex items-center justify-center text-zinc-500">
+                                <i class="fa-solid fa-wand-magic-sparkles text-2xl text-indigo-400/70"></i>
+                            </div>
+                            <h3 class="text-base font-medium text-zinc-200 mb-1">Siap Mewujudkan Imajinasi Anda</h3>
+                            <p class="text-xs text-zinc-500 leading-relaxed">
+                                Tulis deskripsi gambar yang diinginkan, pilih preset gaya seni dan model AI, lalu klik tombol Buat Gambar Sekarang.
+                            </p>
+                        </div>
+
+                        <!-- State Loading -->
+                        <div id="loading-state" class="hidden flex-col items-center justify-center text-center px-4 z-10">
+                            <div class="relative w-16 h-16 mb-4">
+                                <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
+                                <div class="absolute inset-0 rounded-full border-4 border-transparent border-t-indigo-500 border-r-purple-500 animate-spin"></div>
+                                <div class="absolute inset-3 rounded-full bg-dark-900 flex items-center justify-center">
+                                    <i class="fa-solid fa-bolt text-indigo-400 animate-pulse"></i>
+                                </div>
+                            </div>
+                            <p class="text-sm font-medium text-zinc-200 animate-pulse">Sedang melukis gambar dengan Puter AI...</p>
+                            <p class="text-xs text-zinc-500 mt-1">Mohon tunggu beberapa saat hingga proses selesai</p>
+                        </div>
+
+                        <!-- Gambar Hasil -->
+                        <img 
+                            id="generated-image" 
+                            src="" 
+                            alt="Hasil generate AI" 
+                            class="hidden max-w-full max-h-[520px] rounded-lg object-contain shadow-2xl transition-all duration-300 cursor-zoom-in"
+                            onclick="openLightbox(this.src)"
+                        >
+                    </div>
+
+                    <!-- Info Prompt Aktif -->
+                    <div id="active-prompt-box" class="hidden mt-4 p-3.5 rounded-xl bg-dark-950/80 border border-zinc-800/80">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mb-1.5">
+                            <span id="meta-model" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-medium">Auto</span>
+                            <span id="meta-style" class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Tanpa Gaya</span>
+                        </div>
+                        <p id="active-prompt-text" class="text-xs text-zinc-300 leading-relaxed"></p>
+                    </div>
+                </section>
+
+                <!-- Riwayat Gambar -->
+                <section class="bg-dark-900 border border-zinc-800/80 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-purple-400"></i>
+                            Riwayat Gambar Sesi Ini
+                            <span id="history-count" class="text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">0</span>
+                        </h2>
+                        <button type="button" id="clear-history-btn" class="hidden text-xs text-zinc-400 hover:text-rose-400 transition flex items-center gap-1">
+                            <i class="fa-solid fa-trash"></i> Bersihkan
+                        </button>
+                    </div>
+
+                    <div id="history-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="col-span-full py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+                            Belum ada riwayat gambar yang dibuat.
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Bantuan Puter.js -->
+    <div id="help-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-dark-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-indigo-400"></i>
+                    Tentang Puter.js AI Generator
+                </h3>
+                <button onclick="toggleModal('help-modal')" class="text-zinc-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="text-xs text-zinc-300 space-y-3 leading-relaxed">
+                <p>Aplikasi ini menggunakan <strong>Puter.js SDK v2</strong> (<code class="bg-zinc-800 px-1.5 py-0.5 rounded text-indigo-300">puter.ai.txt2img</code>) untuk menghasilkan gambar langsung dari browser tanpa memerlukan API Key developer.</p>
+                <ul class="list-disc list-inside space-y-1.5 text-zinc-400">
+                    <li><strong>Gratis / User-Pays:</strong> Saat pertama kali membuat gambar, Puter mungkin meminta Anda masuk dengan akun Puter gratis.</li>
+                    <li><strong>Preset Gaya:</strong> Otomatis menambahkan kata kunci artistik agar hasil visual lebih tajam dan estetis.</li>
+                    <li><strong>Mode Uji:</strong> Aktifkan jika Anda hanya ingin menguji antarmuka aplikasi secara instan.</li>
+                </ul>
+            </div>
+            <div class="mt-6 flex justify-end">
+                <button onclick="toggleModal('help-modal')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Lightbox Preview Penuh -->
+    <div id="lightbox-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 backdrop-blur-md p-4" onclick="closeLightbox()">
+        <button class="absolute top-5 right-5 w-10 h-10 rounded-full bg-zinc-800/80 text-white hover:bg-zinc-700 flex items-center justify-center transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <img id="lightbox-img" src="" alt="Preview Penuh" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain" onclick="event.stopPropagation()">
+    </div>
+
+    <script>
+        /**
+         * Konfigurasi Data Aplikasi (Gaya Seni & Contoh Prompt)
+         */
+        const STYLE_PRESETS = [
+            { id: 'none', name: 'Tanpa Gaya', icon: 'fa-sparkles', suffix: '' },
+            { id: 'photorealistic', name: 'Fotorealistik', icon: 'fa-camera', suffix: ', photorealistic, 8k resolution, highly detailed, DSLR photography, natural lighting' },
+            { id: 'anime', name: 'Anime / Ilustrasi', icon: 'fa-dragon', suffix: ', modern anime illustration style, vibrant colors, Makoto Shinkai inspired, detailed background' },
+            { id: 'digital-art', name: 'Digital Art 3D', icon: 'fa-cube', suffix: ', 3D digital art, Unreal Engine 5 render, Octane render, volumetric lighting, masterpiece' },
+            { id: 'cyberpunk', name: 'Cyberpunk / Neon', icon: 'fa-robot', suffix: ', cyberpunk aesthetic, neon lights, rainy night, futuristic sci-fi atmosphere' },
+            { id: 'watercolor', name: 'Lukisan Cat Air', icon: 'fa-paintbrush', suffix: ', delicate watercolor painting on textured paper, soft pastel tones, artistic brushstrokes' },
+            { id: 'cinematic', name: 'Sinematik', icon: 'fa-film', suffix: ', cinematic film still, dramatic lighting, anamorphic lens, depth of field, movie scene' }
+        ];
+
+        const SAMPLE_PROMPTS = [
+            "Seekor kucing astronot mengenakan pakaian luar angkasa retro mengambang di luar angkasa dengan latar belakang nebula warna-warni dan planet Saturnus",
+            "Rumah pohon kayu yang nyaman di tengah hutan hujan tropis Indonesia saat pagi hari berkabut, sinar matahari menembus dedaunan",
+            "Warung kopi tradisional Yogyakarta di malam hari dengan lampu gantung hangat, suasana hujan rintik-rintik, gaya lukisan digital",
+            "Naga kristal raksasa bertengger di puncak gunung bersalju di bawah cahaya aurora borealis hijau dan ungu",
+            "Desain interior ruang kerja minimalis modern dengan pemandangan laut biru jernih melalui jendela kaca besar",
+            "A futuristic floating temple above the clouds at golden hour, intricate architecture, serene atmosphere"
+        ];
+
+        // State Aplikasi
+        let selectedStyle = 'none';
+        let currentImageData = null; // { url, rawPrompt, fullPrompt, styleName, modelName, timestamp }
+        let generationHistory = [];
+        let isGenerating = false;
+
+        // Elemen DOM
+        const puterStatusBadge = document.getElementById('puter-status-badge');
+        const promptInput = document.getElementById('prompt-input');
+        const randomPromptBtn = document.getElementById('random-prompt-btn');
+        const stylePresetsContainer = document.getElementById('style-presets');
+        const modelSelect = document.getElementById('model-select');
+        const testModeToggle = document.getElementById('test-mode-toggle');
+        const generateBtn = document.getElementById('generate-btn');
+
+        const emptyState = document.getElementById('empty-state');
+        const loadingState = document.getElementById('loading-state');
+        const generatedImage = document.getElementById('generated-image');
+        const resultActions = document.getElementById('result-actions');
+        const downloadBtn = document.getElementById('download-btn');
+        const copyPromptBtn = document.getElementById('copy-prompt-btn');
+        const activePromptBox = document.getElementById('active-prompt-box');
+        const activePromptText = document.getElementById('active-prompt-text');
+        const metaModel = document.getElementById('meta-model');
+        const metaStyle = document.getElementById('meta-style');
+
+        const historyGrid = document.getElementById('history-grid');
+        const historyCount = document.getElementById('history-count');
+        const clearHistoryBtn = document.getElementById('clear-history-btn');
+
+        /**
+         * Inisialisasi saat halaman dimuat
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            checkPuterSDK(0);
+            renderStylePresets();
+            setupEventListeners();
+        });
+
+        /**
+         * Memeriksa kesiapan Puter.js SDK
+         */
+        function checkPuterSDK(attempt = 0) {
+            const ready = typeof puter !== 'undefined' && puter.ai && typeof puter.ai.txt2img === 'function';
+            if (!ready && attempt < 10) {
+                // SDK bisa saja belum selesai diinisialisasi; coba lagi sebentar
+                setTimeout(() => checkPuterSDK(attempt + 1), 500);
+                return;
+            }
+            if (ready) {
+                puterStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Puter.js Siap`;
+                puterStatusBadge.className = "hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+            } else {
+                puterStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Puter.js Gagal Dimuat`;
+                puterStatusBadge.className = "hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20";
+            }
+        }
+
+        /**
+         * Render Pilihan Gaya Seni
+         */
+        function renderStylePresets() {
+            stylePresetsContainer.innerHTML = STYLE_PRESETS.map(style => {
+                const isActive = style.id === selectedStyle;
+                return `
+                    <button 
+                        type="button"
+                        onclick="selectStyle('${style.id}')"
+                        class="p-2.5 rounded-xl border text-left transition flex items-center gap-2 text-xs font-medium ${
+                            isActive 
+                            ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200 shadow-sm' 
+                            : 'bg-dark-950 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                        }"
+                    >
+                        <i class="fa-solid ${style.icon} ${isActive ? 'text-indigo-400' : 'text-zinc-500'}"></i>
+                        <span class="truncate">${style.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectStyle(styleId) {
+            selectedStyle = styleId;
+            renderStylePresets();
+        }
+
+        /**
+         * Utilitas: escape HTML agar prompt/pesan error tidak merusak DOM (XSS)
+         */
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * Puter.js bisa melempar string, Error, atau objek { error: { message } }
+         */
+        function getErrorMessage(err) {
+            if (!err) return 'Terjadi kesalahan saat membuat gambar.';
+            if (typeof err === 'string') return err;
+            if (err.message) return err.message;
+            if (typeof err.error === 'string') return err.error;
+            if (err.error && err.error.message) return err.error.message;
+            if (err.msg) return err.msg;
+            try { return JSON.stringify(err); } catch (_) { return 'Terjadi kesalahan saat membuat gambar.'; }
+        }
+
+        /**
+         * Setup Event Listeners
+         */
+        function setupEventListeners() {
+            // Tutup modal / lightbox dengan tombol Escape
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                closeLightbox();
+                const help = document.getElementById('help-modal');
+                if (!help.classList.contains('hidden')) toggleModal('help-modal');
+            });
+
+            // Ide Prompt Acak
+            randomPromptBtn.addEventListener('click', () => {
+                const randomIndex = Math.floor(Math.random() * SAMPLE_PROMPTS.length);
+                promptInput.value = SAMPLE_PROMPTS[randomIndex];
+                promptInput.focus();
+            });
+
+            // Shortcut Ctrl+Enter / Cmd+Enter di textarea untuk generate
+            promptInput.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    handleGenerateImage();
+                }
+            });
+
+            // Tombol Generate
+            generateBtn.addEventListener('click', handleGenerateImage);
+
+            // Tombol Unduh PNG (mendukung Data URL maupun Blob/HTTP URL)
+            downloadBtn.addEventListener('click', async () => {
+                if (!currentImageData) return;
+                const safeName = currentImageData.rawPrompt.slice(0, 30).replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
+                const baseName = `puter_ai_${safeName || 'artwork'}_${Date.now()}`;
+
+                try {
+                    const response = await fetch(currentImageData.url);
+                    if (!response.ok) throw new Error('fetch gagal');
+                    const blob = await response.blob();
+                    const ext = ((blob.type || 'image/png').split('/')[1] || 'png').split('+')[0].replace('jpeg', 'jpg');
+                    const filename = `${baseName}.${ext}`;
+                    const blobUrl = URL.createObjectURL(blob);
+                    
+                    const link = document.createElement('a');
+                    link.href = blobUrl;
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(blobUrl);
+                    showToast('Gambar berhasil diunduh!', 'success');
+                } catch (err) {
+                    // Fallback (mis. CORS): atribut download diabaikan lintas-origin, jadi buka di tab baru
+                    window.open(currentImageData.url, '_blank', 'noopener');
+                    showToast('Gambar dibuka di tab baru. Klik kanan > Simpan gambar.', 'info');
+                }
+            });
+
+            // Tombol Salin Prompt
+            copyPromptBtn.addEventListener('click', () => {
+                if (!currentImageData) return;
+                const text = currentImageData.fullPrompt;
+                const legacyCopy = () => {
+                    const tempInput = document.createElement('textarea');
+                    tempInput.value = text;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                    showToast(ok ? 'Prompt disalin ke papan klip!' : 'Gagal menyalin prompt.', ok ? 'success' : 'error');
+                };
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text)
+                        .then(() => showToast('Prompt disalin ke papan klip!', 'success'))
+                        .catch(legacyCopy);
+                } else {
+                    legacyCopy();
+                }
+            });
+
+            // Bersihkan Riwayat
+            clearHistoryBtn.addEventListener('click', () => {
+                generationHistory = [];
+                renderHistory();
+                showToast('Riwayat gambar dibersihkan.', 'info');
+            });
+        }
+
+        /**
+         * Mengonversi hasil puter.ai.txt2img (HTMLImageElement / string) menjadi Data URL / Src siap pakai
+         */
+        async function extractImageSrc(result) {
+            if (typeof result === 'string') {
+                return result;
+            }
+            if (result && result.src) {
+                // Pastikan gambar sudah selesai dimuat sepenuhnya
+                if (!result.complete) {
+                    await new Promise((resolve, reject) => {
+                        result.onload = resolve;
+                        result.onerror = () => reject(new Error('Gagal memuat elemen gambar dari Puter.js'));
+                    });
+                }
+                // Coba konversi ke Data URL via canvas agar aman disimpan di riwayat & diunduh
+                try {
+                    if (result.src.startsWith('data:')) return result.src;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = result.naturalWidth || result.width || 1024;
+                    canvas.height = result.naturalHeight || result.height || 1024;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(result, 0, 0);
+                    return canvas.toDataURL('image/png');
+                } catch (e) {
+                    // Jika terkena taint canvas CORS, kembalikan src aslinya
+                    return result.src;
+                }
+            }
+            throw new Error('Format respons gambar dari Puter.js tidak dikenali.');
+        }
+
+        /**
+         * Fungsi Utama: Generate Gambar dengan Puter.js
+         */
+        async function handleGenerateImage() {
+            if (isGenerating) return;
+
+            if (typeof puter === 'undefined' || !puter.ai || typeof puter.ai.txt2img !== 'function') {
+                showToast('SDK Puter.js belum siap. Silakan muat ulang halaman.', 'error');
+                return;
+            }
+
+            const rawPrompt = promptInput.value.trim();
+            if (!rawPrompt) {
+                showToast('Silakan masukkan deskripsi gambar (prompt) terlebih dahulu.', 'error');
+                promptInput.focus();
+                return;
+            }
+
+            const styleObj = STYLE_PRESETS.find(s => s.id === selectedStyle) || STYLE_PRESETS[0];
+            const fullPrompt = rawPrompt + styleObj.suffix;
+            const selectedModel = modelSelect.value;
+            const selectedModelLabel = modelSelect.options[modelSelect.selectedIndex].text;
+            const isTestMode = testModeToggle.checked;
+
+            setLoadingState(true);
+
+            try {
+                // Siapkan opsi untuk puter.ai.txt2img
+                // CATATAN: nama opsi yang benar di Puter.js adalah `test_mode` (bukan `testMode`)
+                const options = {};
+                if (selectedModel !== 'default') {
+                    options.model = selectedModel;
+                }
+                if (isTestMode) {
+                    options.test_mode = true;
+                }
+
+                let usedModelLabel = selectedModelLabel;
+                let imgElement;
+
+                // Panggil Puter.js Text-to-Image
+                try {
+                    imgElement = await puter.ai.txt2img(fullPrompt, options);
+                } catch (firstErr) {
+                    const msg = getErrorMessage(firstErr).toLowerCase();
+                    const looksLikeModelProblem = /model|not found|unsupported|invalid|unavailable/.test(msg);
+                    const looksLikeAuth = /auth|cancel|denied|login|sign/.test(msg);
+                    if (options.model && looksLikeModelProblem && !looksLikeAuth) {
+                        // Model tidak tersedia -> ulangi dengan model default Puter
+                        delete options.model;
+                        usedModelLabel = 'Auto / Default Puter AI (fallback)';
+                        showToast('Model yang dipilih tidak tersedia, memakai model default.', 'info');
+                        imgElement = await puter.ai.txt2img(fullPrompt, options);
+                    } else {
+                        throw firstErr;
+                    }
+                }
+                const imageUrl = await extractImageSrc(imgElement);
+
+                const itemData = {
+                    id: Date.now(),
+                    url: imageUrl,
+                    rawPrompt: rawPrompt,
+                    fullPrompt: fullPrompt,
+                    styleName: styleObj.name,
+                    styleId: styleObj.id,
+                    modelValue: selectedModel,
+                    modelName: isTestMode ? `${usedModelLabel} (Test)` : usedModelLabel,
+                    timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                };
+
+                displayResult(itemData);
+                addToHistory(itemData);
+                showToast('Gambar berhasil dibuat dengan Puter.js!', 'success');
+
+            } catch (error) {
+                console.error('Puter.js Generation Error:', error);
+                let friendlyMsg = getErrorMessage(error);
+                if (friendlyMsg.toLowerCase().includes('auth') || friendlyMsg.toLowerCase().includes('cancel')) {
+                    friendlyMsg = 'Autentikasi Puter dibatalkan atau diperlukan untuk melanjutkan.';
+                }
+                showToast(friendlyMsg, 'error');
+
+                if (currentImageData) {
+                    generatedImage.classList.remove('hidden');
+                } else {
+                    emptyState.classList.remove('hidden');
+                }
+            } finally {
+                setLoadingState(false);
+            }
+        }
+
+        /**
+         * Mengatur Tampilan Loading
+         */
+        function setLoadingState(loading) {
+            isGenerating = loading;
+            generateBtn.disabled = loading;
+
+            if (loading) {
+                generateBtn.innerHTML = `
+                    <i class="fa-solid fa-circle-notch fa-spin"></i>
+                    <span>Memproses Gambar...</span>
+                `;
+                emptyState.classList.add('hidden');
+                generatedImage.classList.add('hidden');
+                loadingState.classList.remove('hidden');
+                loadingState.classList.add('flex');
+            } else {
+                generateBtn.innerHTML = `
+                    <i class="fa-solid fa-sparkles"></i>
+                    <span>Buat Gambar Sekarang</span>
+                `;
+                loadingState.classList.add('hidden');
+                loadingState.classList.remove('flex');
+            }
+        }
+
+        /**
+         * Menampilkan Gambar ke Stage Utama
+         */
+        function displayResult(item) {
+            currentImageData = item;
+            emptyState.classList.add('hidden');
+            generatedImage.src = item.url;
+            generatedImage.classList.remove('hidden');
+            
+            resultActions.classList.remove('hidden');
+            resultActions.classList.add('flex');
+            
+            activePromptBox.classList.remove('hidden');
+            activePromptText.textContent = item.fullPrompt;
+            metaModel.textContent = item.modelName;
+            metaStyle.textContent = item.styleName;
+        }
+
+        /**
+         * Manajemen Riwayat Sesi
+         */
+        function addToHistory(item) {
+            generationHistory.unshift(item);
+            // Batasi maksimal 12 riwayat di memori agar ringan
+            if (generationHistory.length > 12) {
+                generationHistory.pop();
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            historyCount.textContent = generationHistory.length;
+
+            if (generationHistory.length === 0) {
+                clearHistoryBtn.classList.add('hidden');
+                historyGrid.innerHTML = `
+                    <div class="col-span-full py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+                        Belum ada riwayat gambar yang dibuat.
+                    </div>
+                `;
+                return;
+            }
+
+            clearHistoryBtn.classList.remove('hidden');
+            historyGrid.innerHTML = generationHistory.map((item, idx) => `
+                <div 
+                    onclick="selectHistoryItem(${idx})"
+                    class="group relative aspect-square rounded-xl overflow-hidden bg-dark-950 border border-zinc-800 hover:border-indigo-500 cursor-pointer transition shadow-md"
+                >
+                    <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.rawPrompt)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition p-2.5 flex flex-col justify-end">
+                        <span class="text-[10px] font-medium text-indigo-300 truncate">${escapeHtml(item.styleName)} • ${escapeHtml(item.timestamp)}</span>
+                        <p class="text-[11px] text-white line-clamp-2 leading-tight mt-0.5">${escapeHtml(item.rawPrompt)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectHistoryItem(index) {
+            const item = generationHistory[index];
+            if (item) {
+                displayResult(item);
+                promptInput.value = item.rawPrompt;
+                if (item.styleId) { selectedStyle = item.styleId; renderStylePresets(); }
+                if (item.modelValue && [...modelSelect.options].some(o => o.value === item.modelValue)) {
+                    modelSelect.value = item.modelValue;
+                }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        /**
+         * Utilitas UI: Toast Notification, Modal, Lightbox
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-zinc-900 border-emerald-500/40 text-emerald-200',
+                error: 'bg-zinc-900 border-rose-500/40 text-rose-200',
+                info: 'bg-zinc-900 border-indigo-500/40 text-zinc-200'
+            };
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-circle-info text-indigo-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-2xl backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} mt-0.5"></i>
+                <p class="text-xs leading-relaxed flex-1">${escapeHtml(message)}</p>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        function toggleModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function openLightbox(src) {
+            if (!src) return;
+            const modal = document.getElementById('lightbox-modal');
+            const img = document.getElementById('lightbox-img');
+            img.src = src;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    </script>
+</body>
+</html>
