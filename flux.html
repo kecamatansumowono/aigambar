@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flux Text-to-Image Gratis</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e8eaf0; --mut:#8b93a5; --acc:#7c5cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.sub { color:var(--mut); margin:0 0 20px; font-size:.9rem; }
+  .grid { display:grid; grid-template-columns:340px 1fr; gap:16px; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:.8rem; color:var(--mut); margin:12px 0 4px; }
+  label:first-child { margin-top:0; }
+  textarea, input, select { width:100%; background:#0f1115; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:.9rem; }
+  textarea { min-height:110px; resize:vertical; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  button { width:100%; margin-top:16px; padding:11px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-weight:600; font-size:.95rem; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.sec { background:transparent; border:1px solid var(--line); color:var(--txt); margin-top:8px; }
+  .stage { min-height:360px; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--mut); }
+  .stage img { max-width:100%; border-radius:8px; display:block; }
+  .msg { font-size:.85rem; margin-top:10px; color:var(--mut); }
+  .err { color:#ff7b7b; }
+  .hint { font-size:.75rem; color:var(--mut); margin-top:6px; line-height:1.4; }
+  .hint a { color:#a99bff; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; margin-top:16px; }
+  .gallery img { width:100%; border-radius:6px; cursor:pointer; border:1px solid var(--line); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Flux Text-to-Image Gratis</h1>
+  <p class="sub">Generate gambar dari teks dengan model FLUX langsung dari browser. Satu file HTML, tanpa server.</p>
+
+  <div class="grid">
+    <div class="card">
+      <label for="provider">Penyedia (gratis)</label>
+      <select id="provider">
+        <option value="pollinations">Pollinations (FLUX, tanpa API key)</option>
+        <option value="hf">Hugging Face (FLUX.1-schnell, butuh token gratis)</option>
+      </select>
+
+      <div id="hfBox" class="hidden">
+        <label for="hfToken">Hugging Face token (read)</label>
+        <input id="hfToken" type="password" placeholder="hf_xxxxxxxx" autocomplete="off">
+        <div class="hint">Buat gratis di <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a>. Token disimpan hanya di browser Anda (localStorage).</div>
+      </div>
+
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt" placeholder="Contoh: kucing astronot di bulan, gaya cinematic, pencahayaan dramatis"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="size">Ukuran</label>
+          <select id="size">
+            <option value="1024x1024">1024 × 1024</option>
+            <option value="768x768">768 × 768</option>
+            <option value="1024x768">1024 × 768</option>
+            <option value="768x1024">768 × 1024</option>
+            <option value="1280x720">1280 × 720</option>
+          </select>
+        </div>
+        <div>
+          <label for="seed">Seed (kosong = acak)</label>
+          <input id="seed" type="number" min="0" placeholder="acak">
+        </div>
+      </div>
+
+      <button id="go">Generate</button>
+      <button id="dl" class="sec hidden">Download gambar</button>
+      <div id="msg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <div id="stage" class="stage">Hasil gambar akan muncul di sini</div>
+      <div id="gallery" class="gallery"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const provider = $('provider'), hfBox = $('hfBox'), hfToken = $('hfToken');
+const go = $('go'), dl = $('dl'), msg = $('msg'), stage = $('stage'), gallery = $('gallery');
+let currentUrl = null;
+
+try { hfToken.value = localStorage.getItem('hf_token') || ''; } catch(e){}
+provider.onchange = () => hfBox.classList.toggle('hidden', provider.value !== 'hf');
+
+function setMsg(t, err){ msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); }
+
+function show(url){
+  currentUrl = url;
+  stage.innerHTML = '';
+  const img = new Image(); img.src = url; stage.appendChild(img);
+  dl.classList.remove('hidden');
+  const th = new Image(); th.src = url; th.onclick = () => show(url);
+  gallery.prepend(th);
+}
+
+async function viaPollinations(prompt, w, h, seed){
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?model=flux&width=${w}&height=${h}&seed=${seed}&nologo=true`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Pollinations error ${res.status}. Jika sering, tunggu ~15 detik lalu coba lagi (batas anonim).`);
+  return URL.createObjectURL(await res.blob());
+}
+
+async function viaHF(prompt, w, h, seed){
+  const token = hfToken.value.trim();
+  if (!token) throw new Error('Isi Hugging Face token terlebih dahulu.');
+  try { localStorage.setItem('hf_token', token); } catch(e){}
+  const res = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept': 'image/png' },
+    body: JSON.stringify({ inputs: prompt, parameters: { width: w, height: h, seed, num_inference_steps: 4 } })
+  });
+  if (!res.ok) {
+    let t = ''; try { t = (await res.text()).slice(0,200); } catch(e){}
+    throw new Error(`Hugging Face error ${res.status}. ${t}`);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+go.onclick = async () => {
+  const prompt = $('prompt').value.trim();
+  if (!prompt) return setMsg('Tulis prompt dulu.', true);
+  const [w, h] = $('size').value.split('x').map(Number);
+  const seed = $('seed').value !== '' ? Number($('seed').value) : Math.floor(Math.random() * 1e9);
+  go.disabled = true; setMsg('Sedang membuat gambar… (bisa 5–30 detik)');
+  try {
+    const url = provider.value === 'hf' ? await viaHF(prompt, w, h, seed) : await viaPollinations(prompt, w, h, seed);
+    show(url); setMsg('Selesai. Seed: ' + seed);
+  } catch (e) {
+    setMsg(e.message || String(e), true);
+  } finally { go.disabled = false; }
+};
+
+dl.onclick = () => {
+  if (!currentUrl) return;
+  const a = document.createElement('a'); a.href = currentUrl; a.download = 'flux-' + Date.now() + '.png'; a.click();
+};
+</script>
+</body>
+</html>
