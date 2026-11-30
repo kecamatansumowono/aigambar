@@ -123,6 +123,16 @@
                         </div>
                     </div>
 
+                    <!-- Pilihan Aspek Rasio -->
+                    <div>
+                        <label class="text-sm font-semibold text-zinc-200 mb-2.5 flex items-center gap-2">
+                            <i class="fa-solid fa-crop-simple text-emerald-400"></i>
+                            Aspek Rasio
+                        </label>
+                        <div id="ratio-presets" class="grid grid-cols-4 gap-2"></div>
+                        <p class="text-[11px] text-zinc-500 mt-2">Auto = ukuran bawaan model. Beberapa model hanya mendukung rasio terdekat.</p>
+                    </div>
+
                     <!-- Pilihan Model Puter.js -->
                     <div>
                         <label for="model-select" class="text-sm font-semibold text-zinc-200 mb-2 flex items-center gap-2">
@@ -225,6 +235,7 @@
                         <div class="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mb-1.5">
                             <span id="meta-model" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-medium">Auto</span>
                             <span id="meta-style" class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Tanpa Gaya</span>
+                            <span id="meta-ratio" class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">Auto</span>
                         </div>
                         <p id="active-prompt-text" class="text-xs text-zinc-300 leading-relaxed"></p>
                     </div>
@@ -304,6 +315,18 @@
             { id: 'cinematic', name: 'Sinematik', icon: 'fa-film', suffix: ', cinematic film still, dramatic lighting, anamorphic lens, depth of field, movie scene' }
         ];
 
+        // w/h <= 32 dianggap aspek rasio oleh Puter.js (ratio: { w, h })
+        const ASPECT_RATIOS = [
+            { id: 'auto', label: 'Auto', w: 0,  h: 0 },
+            { id: '1:1',  label: '1:1',  w: 1,  h: 1 },
+            { id: '4:3',  label: '4:3',  w: 4,  h: 3 },
+            { id: '3:4',  label: '3:4',  w: 3,  h: 4 },
+            { id: '16:9', label: '16:9', w: 16, h: 9 },
+            { id: '9:16', label: '9:16', w: 9,  h: 16 },
+            { id: '3:2',  label: '3:2',  w: 3,  h: 2 },
+            { id: '2:3',  label: '2:3',  w: 2,  h: 3 }
+        ];
+
         const SAMPLE_PROMPTS = [
             "Seekor kucing astronot mengenakan pakaian luar angkasa retro mengambang di luar angkasa dengan latar belakang nebula warna-warni dan planet Saturnus",
             "Rumah pohon kayu yang nyaman di tengah hutan hujan tropis Indonesia saat pagi hari berkabut, sinar matahari menembus dedaunan",
@@ -315,6 +338,7 @@
 
         // State Aplikasi
         let selectedStyle = 'none';
+        let selectedRatio = 'auto';
         let currentImageData = null; // { url, rawPrompt, fullPrompt, styleName, modelName, timestamp }
         let generationHistory = [];
         let isGenerating = false;
@@ -324,6 +348,7 @@
         const promptInput = document.getElementById('prompt-input');
         const randomPromptBtn = document.getElementById('random-prompt-btn');
         const stylePresetsContainer = document.getElementById('style-presets');
+        const ratioPresetsContainer = document.getElementById('ratio-presets');
         const modelSelect = document.getElementById('model-select');
         const testModeToggle = document.getElementById('test-mode-toggle');
         const generateBtn = document.getElementById('generate-btn');
@@ -338,6 +363,7 @@
         const activePromptText = document.getElementById('active-prompt-text');
         const metaModel = document.getElementById('meta-model');
         const metaStyle = document.getElementById('meta-style');
+        const metaRatio = document.getElementById('meta-ratio');
 
         const historyGrid = document.getElementById('history-grid');
         const historyCount = document.getElementById('history-count');
@@ -349,6 +375,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             checkPuterSDK(0);
             renderStylePresets();
+            renderRatioPresets();
             setupEventListeners();
         });
 
@@ -392,6 +419,39 @@
                     </button>
                 `;
             }).join('');
+        }
+
+        function renderRatioPresets() {
+            ratioPresetsContainer.innerHTML = ASPECT_RATIOS.map(r => {
+                const isActive = r.id === selectedRatio;
+                let shape;
+                if (r.w) {
+                    const k = 18 / Math.max(r.w, r.h);
+                    shape = `<span class="inline-block rounded-[3px] border-2 ${isActive ? 'border-emerald-300' : 'border-zinc-500'}" style="width:${Math.round(r.w * k)}px;height:${Math.round(r.h * k)}px"></span>`;
+                } else {
+                    shape = `<i class="fa-solid fa-wand-magic-sparkles text-[14px] ${isActive ? 'text-emerald-300' : 'text-zinc-500'}"></i>`;
+                }
+                return `
+                    <button
+                        type="button"
+                        onclick="selectRatio('${r.id}')"
+                        aria-pressed="${isActive}"
+                        class="py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium transition ${
+                            isActive
+                            ? 'bg-emerald-600/15 border-emerald-500 text-emerald-200 shadow-sm'
+                            : 'bg-dark-950 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                        }"
+                    >
+                        <span class="h-[18px] flex items-center justify-center">${shape}</span>
+                        <span>${r.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectRatio(ratioId) {
+            selectedRatio = ratioId;
+            renderRatioPresets();
         }
 
         function selectStyle(styleId) {
@@ -581,8 +641,13 @@
                 if (isTestMode) {
                     options.test_mode = true;
                 }
+                const ratioObj = ASPECT_RATIOS.find(r => r.id === selectedRatio) || ASPECT_RATIOS[0];
+                if (ratioObj.w) {
+                    options.ratio = { w: ratioObj.w, h: ratioObj.h };
+                }
 
                 let usedModelLabel = selectedModelLabel;
+                let usedRatioLabel = ratioObj.label;
                 let imgElement;
 
                 // Panggil Puter.js Text-to-Image
@@ -598,6 +663,12 @@
                         usedModelLabel = 'Auto / Default Puter AI (fallback)';
                         showToast('Model yang dipilih tidak tersedia, memakai model default.', 'info');
                         imgElement = await puter.ai.txt2img(fullPrompt, options);
+                    } else if (options.ratio && !looksLikeAuth && /ratio|size|dimension|width|height|aspect/.test(msg)) {
+                        // Model tidak mendukung rasio ini -> ulangi tanpa rasio
+                        delete options.ratio;
+                        usedRatioLabel = 'Auto (rasio tidak didukung)';
+                        showToast('Model ini tidak mendukung aspek rasio tersebut, memakai ukuran bawaan.', 'info');
+                        imgElement = await puter.ai.txt2img(fullPrompt, options);
                     } else {
                         throw firstErr;
                     }
@@ -611,6 +682,8 @@
                     fullPrompt: fullPrompt,
                     styleName: styleObj.name,
                     styleId: styleObj.id,
+                    ratioId: selectedRatio,
+                    ratioName: usedRatioLabel,
                     modelValue: selectedModel,
                     modelName: isTestMode ? `${usedModelLabel} (Test)` : usedModelLabel,
                     timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -680,6 +753,7 @@
             activePromptText.textContent = item.fullPrompt;
             metaModel.textContent = item.modelName;
             metaStyle.textContent = item.styleName;
+            metaRatio.textContent = 'Rasio ' + (item.ratioName || 'Auto');
         }
 
         /**
@@ -728,6 +802,7 @@
                 displayResult(item);
                 promptInput.value = item.rawPrompt;
                 if (item.styleId) { selectedStyle = item.styleId; renderStylePresets(); }
+                if (item.ratioId) { selectedRatio = item.ratioId; renderRatioPresets(); }
                 if (item.modelValue && [...modelSelect.options].some(o => o.value === item.modelValue)) {
                     modelSelect.value = item.modelValue;
                 }
